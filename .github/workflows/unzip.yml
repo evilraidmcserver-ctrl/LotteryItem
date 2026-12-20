@@ -1,0 +1,41 @@
+name: Unzip source
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LotteryItem-src.zip'
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip LotteryItem source
+        run: |
+          set -e
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -o LotteryItem-src.zip -d /tmp/src
+          ROOT=/tmp/src
+          COUNT=$(find /tmp/src -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$COUNT" -eq 1 ]; then
+            ONLY=$(find /tmp/src -mindepth 1 -maxdepth 1)
+            if [ -d "$ONLY" ]; then
+              BASE=$(basename "$ONLY")
+              if [ "$BASE" = "LotteryItem-master" ] || [ -f "$ONLY/pom.xml" ] || [ -f "$ONLY/build.gradle" ] || [ -f "$ONLY/build.gradle.kts" ] || [ -d "$ONLY/src" ]; then
+                ROOT="$ONLY"
+              fi
+            fi
+          fi
+          echo "Source root: $ROOT"
+          find "$ROOT" -maxdepth 3 | sort
+          rsync -a --exclude '.git/' --exclude '.github/' --exclude '.idea/' --exclude '.vscode/' --exclude '.settings/' --exclude '*.iml' --exclude '.project' --exclude '.classpath' --exclude '.factorypath' --exclude '__MACOSX/' --exclude '.DS_Store' "$ROOT"/ ./
+          rm -f LotteryItem-src.zip
+          rm -rf .idea .vscode .settings
+          rm -f .github/workflows/unzip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Add LotteryItem source" || echo "No changes to commit"
+          git push
