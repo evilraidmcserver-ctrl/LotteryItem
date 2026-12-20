@@ -12,6 +12,7 @@ import me.old.li.Main;
 import me.old.li.Utilss.Utils;
 import me.old.li.commands.PlayerCommand;
 import me.old.li.files.Saves;
+import me.old.li.ui.BedrockSupport;
 import me.old.li.ui.EditLIPage;
 
 public class LotteryItemEdit implements PlayerCommand {
@@ -46,6 +47,8 @@ public class LotteryItemEdit implements PlayerCommand {
 			return;
 		}
 
+		if (BedrockSupport.openEdit((Player) sender, inConfig ? li.clone() : li))
+			return;
 		EditLIPage editPage = new EditLIPage(Config.GUI_EDIT_TITLE, 6, inConfig ? li.clone() : li);
 		editPage.open((Player) sender);
 	}

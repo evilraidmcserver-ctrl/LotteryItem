@@ -2,7 +2,7 @@ name: LotteryItem
 main: me.old.li.Main
 version: 1.8
 author: tsukieru
-softdepend: [Vault,NBTAPI]
+softdepend: [Vault,NBTAPI,floodgate]
 api-version: 1.13
 commands:
   lotteryitem:

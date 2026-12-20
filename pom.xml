@@ -46,6 +46,10 @@
 			<id>jitpack.io</id>
 			<url>https://jitpack.io</url>
 		</repository>
+		<repository>
+			<id>opencollab-repo</id>
+			<url>https://repo.opencollab.dev/main/</url>
+		</repository>
 		<!-- CodeMC -->
 		<repository>
 			<id>codemc-repo</id>
@@ -71,6 +75,13 @@
 			<groupId>com.github.MilkBowl</groupId>
 			<artifactId>VaultAPI</artifactId>
 			<version>1.7</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- Floodgate / Cumulus（基岩版表單，provided：伺服器有裝 floodgate 才啟用） -->
+		<dependency>
+			<groupId>org.geysermc.floodgate</groupId>
+			<artifactId>api</artifactId>
+			<version>2.2.5-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
