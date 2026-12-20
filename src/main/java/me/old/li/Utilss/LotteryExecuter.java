@@ -16,12 +16,8 @@ import me.old.li.LotteryItem;
 import me.old.li.Main;
 import me.old.li.optionObjects.Gift;
 import me.old.li.optionObjects.OptionObject;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.ComponentBuilder.FormatRetention;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.ItemTag;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Item;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 
 public class LotteryExecuter {
 
@@ -128,31 +124,17 @@ public class LotteryExecuter {
 		String[] split = trans.split("\\{spe\\}");
 
 		ItemStack key = li.getKey().buildItem();
-		String keyJson = Utils.transItemToJson(key);
 
-		ComponentBuilder cb = new ComponentBuilder(Config.SETTINGS_PLUGIN_PREFIX + " ");
+		TextComponent.Builder cb = Component.text().append(Component.text(Config.SETTINGS_PLUGIN_PREFIX + " "));
 		for (String str : split) {
 			if (str.equals("{key}")) {
-//				BaseComponent[] hoverEventComponents = new BaseComponent[] { new TextComponent(keyJson) };
-//				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, hoverEventComponents);
-
-//				Text t = new Text(new BaseComponent[] { new TextComponent(keyJson) });
-//				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, t);
-
-				Item it = new Item("minecraft:" + key.getType().toString().toLowerCase(), key.getAmount(),
-						ItemTag.ofNbt(keyJson));
-				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, it);
-
-				TextComponent component = new TextComponent(keyName);
-				component.setHoverEvent(event);
-
-				cb.append(component, FormatRetention.ALL);
+				cb.append(Component.text(keyName).hoverEvent(key.asHoverEvent()));
 				continue;
 			}
-			cb.append(new TextComponent(str), FormatRetention.NONE);
+			cb.append(Component.text(str));
 		}
 
-		this.p.spigot().sendMessage(cb.create());
+		this.p.sendMessage(cb.build());
 	}
 
 	protected void draw() {
@@ -289,30 +271,18 @@ public class LotteryExecuter {
 		String[] split = trans.split("\\{spe\\}");
 
 		ItemStack item = o.buildItem();
-		String itemJson = Utils.transItemToJson(item);
 
-		ComponentBuilder cb = new ComponentBuilder(Config.SETTINGS_PLUGIN_PREFIX + " ");
+		TextComponent.Builder cb = Component.text().append(Component.text(Config.SETTINGS_PLUGIN_PREFIX + " "));
 
 		for (String str : split) {
 			if (str.equals("{gift_name}")) {
-//				BaseComponent[] hoverEventComponents = new BaseComponent[] { new TextComponent(itemJson) };
-//				Text t = new Text(new BaseComponent[] { new TextComponent(itemJson) });
-//				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, t);
-
-				Item it = new Item("minecraft:" + item.getType().toString().toLowerCase(), item.getAmount(),
-						ItemTag.ofNbt(itemJson));
-				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, it);
-
-				TextComponent component = new TextComponent(giftName);
-				component.setHoverEvent(event);
-
-				cb.append(component, FormatRetention.ALL);
+				cb.append(Component.text(giftName).hoverEvent(item.asHoverEvent()));
 				continue;
 			}
-			cb.append(new TextComponent(str), FormatRetention.NONE);
+			cb.append(Component.text(str));
 		}
 
-		this.p.spigot().sendMessage(cb.create());
+		this.p.sendMessage(cb.build());
 	}
 
 	public void showUseDisplay() {
@@ -333,30 +303,18 @@ public class LotteryExecuter {
 		String[] split = trans.split("\\{spe\\}");
 
 		ItemStack item = li.buildItem();
-		String itemJson = Utils.transItemToJson(item);
 
-		ComponentBuilder cb = new ComponentBuilder(Config.SETTINGS_PLUGIN_PREFIX + " ");
+		TextComponent.Builder cb = Component.text().append(Component.text(Config.SETTINGS_PLUGIN_PREFIX + " "));
 
 		for (String str : split) {
 			if (str.equals("{li_name}")) {
-//				BaseComponent[] hoverEventComponents = new BaseComponent[] { new TextComponent(itemJson) };
-//				Text t = new Text(new BaseComponent[] { new TextComponent(itemJson) });
-//				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, hoverEventComponents);
-
-				Item it = new Item("minecraft:" + item.getType().toString().toLowerCase(), item.getAmount(),
-						ItemTag.ofNbt(itemJson));
-				HoverEvent event = new HoverEvent(HoverEvent.Action.SHOW_ITEM, it);
-
-				TextComponent component = new TextComponent(lotteryName);
-				component.setHoverEvent(event);
-
-				cb.append(component, FormatRetention.ALL);
+				cb.append(Component.text(lotteryName).hoverEvent(item.asHoverEvent()));
 				continue;
 			}
-			cb.append(new TextComponent(str), FormatRetention.NONE);
+			cb.append(Component.text(str));
 		}
 
-		this.p.spigot().sendMessage(cb.create());
+		this.p.sendMessage(cb.build());
 	}
 
 	private String trans(String str, String... args) {

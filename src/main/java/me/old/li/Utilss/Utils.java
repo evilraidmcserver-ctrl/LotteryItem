@@ -12,9 +12,11 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 
-import de.tr7zw.nbtapi.NBTItem;
 import me.old.li.Config;
 import me.old.li.LotteryItem;
 import me.old.li.Main;
@@ -132,10 +134,9 @@ public class Utils {
 			ItemStack is = p.getInventory().getItem(i);
 			if (Utils.isNullableItem(is))
 				continue;
-			NBTItem nbti = new NBTItem(is);
-			if (!nbti.hasKey("liKey"))
+			String itemId = getLiKey(is);
+			if (itemId == null)
 				continue;
-			String itemId = nbti.getString("liKey");
 			if (!liId.equals(itemId))
 				continue;
 
@@ -169,11 +170,22 @@ public class Utils {
 		}
 	}
 
+	// 抽獎物標記改用原版 PDC（不再依賴 NBTAPI）
+	public static final NamespacedKey LI_KEY = new NamespacedKey("lotteryitem", "likey");
+
 	public static String getLiKey(ItemStack is) {
-		NBTItem nbti = new NBTItem(is);
-		if (!nbti.hasKey("liKey"))
+		if (isNullableItem(is) || !is.hasItemMeta())
 			return null;
-		return nbti.getString("liKey");
+		return is.getItemMeta().getPersistentDataContainer().get(LI_KEY, PersistentDataType.STRING);
+	}
+
+	public static ItemStack setLiKey(ItemStack is, String liKey) {
+		ItemMeta meta = is.getItemMeta();
+		if (meta != null) {
+			meta.getPersistentDataContainer().set(LI_KEY, PersistentDataType.STRING, liKey);
+			is.setItemMeta(meta);
+		}
+		return is;
 	}
 
 	public static void sortGifts(List<Gift> gifts, int order) {
@@ -227,9 +239,5 @@ public class Utils {
 		});
 	}
 
-	public static String transItemToJson(ItemStack item) {
-		NBTItem nbti = new NBTItem(item);
-		return nbti.toString();
-	}
 
 }

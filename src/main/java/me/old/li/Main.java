@@ -62,12 +62,6 @@ public class Main extends JavaPlugin implements Listener {
 			return;
 		}
 		Hooker.setupPermissions();
-		// Check nbt api
-		if (getServer().getPluginManager().getPlugin("NBTAPI") == null) {
-			getLogger().severe("\033[31m您的伺服器未安裝NBTAPI插件，插件未開啟。\033[m");
-			getServer().getPluginManager().disablePlugin(this);
-			return;
-		}
 		// 讀取config
 		File config = new File(getDataFolder(), "config.yml");
 		if (!config.exists())

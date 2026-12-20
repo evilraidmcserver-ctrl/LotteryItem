@@ -8,10 +8,10 @@ import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.SkullMeta;
 
-import de.tr7zw.nbtapi.NBTCompound;
-import de.tr7zw.nbtapi.NBTItem;
 import me.old.li.Config;
 import me.old.li.InputType;
 import me.old.li.LotteryItem;
@@ -30,17 +30,18 @@ public class ManagerPage extends Page {
 	private List<LotteryItem> liList;
 	private static ItemStack arrow_right, arrow_left;
 	static {
-		arrow_right = new ItemStack(Material.PLAYER_HEAD);
-		NBTItem nbti = new NBTItem(arrow_right);
-		NBTCompound skull = nbti.addCompound("SkullOwner");
-		skull.setString("Name", "MHF_ArrowRight");
-		arrow_right = nbti.getItem().clone();
+		arrow_right = arrowHead("MHF_ArrowRight");
+		arrow_left = arrowHead("MHF_ArrowLeft");
+	}
 
-		arrow_left = new ItemStack(Material.PLAYER_HEAD);
-		nbti = new NBTItem(arrow_left);
-		skull = nbti.addCompound("SkullOwner");
-		skull.setString("Name", "MHF_ArrowLeft");
-		arrow_left = nbti.getItem().clone();
+	private static ItemStack arrowHead(String ownerName) {
+		ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+		SkullMeta meta = (SkullMeta) head.getItemMeta();
+		if (meta != null) {
+			meta.setOwnerProfile(Bukkit.createPlayerProfile(ownerName));
+			head.setItemMeta(meta);
+		}
+		return head;
 	}
 
 	public ManagerPage(String title, int size, Main instance) {

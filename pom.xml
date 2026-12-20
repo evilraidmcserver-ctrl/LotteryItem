@@ -64,12 +64,6 @@
 			<version>1.16.5-R0.1-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
-		<!-- NBT API -->
-		<dependency>
-			<groupId>de.tr7zw</groupId>
-			<artifactId>item-nbt-api-plugin</artifactId>
-			<version>2.7.1</version>
-		</dependency>
 		<!-- Vault -->
 		<dependency>
 			<groupId>com.github.MilkBowl</groupId>

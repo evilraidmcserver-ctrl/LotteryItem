@@ -10,7 +10,6 @@ import java.util.List;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-import de.tr7zw.nbtapi.NBTItem;
 import me.old.li.Config;
 import me.old.li.LotteryItem;
 import me.old.li.optionObjects.Gift;
@@ -34,9 +33,7 @@ public class LotteryItemBuilder {
 	public ItemStack buildLotteryItem() {
 		setNameMeta();
 		setLotteryItemLoreMeta();
-		NBTItem nbti = new NBTItem(temp);
-		nbti.setString("liKey", li.getItemId());
-		return nbti.getItem();
+		return Utils.setLiKey(temp, li.getItemId());
 	}
 
 	private void setNameMeta() {

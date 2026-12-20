@@ -1,4 +1,0 @@
-name: Unzip update
-"on": {push: {paths: [LotteryItem-src.zip]}, workflow_dispatch: }
-permissions: {contents: write}
-jobs: {unzip: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {run: "set -e; unzip -l LotteryItem-src.zip; unzip -o LotteryItem-src.zip; rm -f LotteryItem-src.zip dependency-reduced-pom.xml .github/workflows/unzip.yml; git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'; git add -A; git commit -m 'Update LotteryItem source (PDC)'; git push"}]}}
