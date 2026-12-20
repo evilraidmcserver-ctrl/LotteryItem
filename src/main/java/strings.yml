@@ -1,0 +1,207 @@
+# =========== GUI顯示 ===========
+gui_create_title: 創建抽獎物
+gui_edit_title: 編輯抽獎物
+gui_edit_gift_title: 編輯獎品設置
+gui_delete_gift_title: 確認刪除
+gui_manager_title: 抽獎物管理介面
+gui_selectable_gift_title: 請選擇一樣物品
+
+button_show_id_name: '&6抽獎物唯一ID'
+button_show_id_lore:
+- '&7> &3{id}'
+
+button_get_type_lore:
+- ''
+- '&7（拿著要抽取之物品點我一下）'
+
+button_set_item_name_name: '&6設置抽獎物名稱&7[非必須]'
+button_set_item_name_lore:
+- '&7若不設置則會使用抽取物之物品名稱'
+- '&7若想重置此設定請按&3&l中鍵'
+- '&7目前設置: &f{name}:&d無（使用抽取物名稱）'
+
+button_set_item_lore_name: '&6設置抽獎物敘述&7[非必須]'
+button_set_item_lore_lore:
+- '&7若不設置則會使用抽取物之物品敘述'
+- '&7若想重置此設定請按&3&l中鍵'
+- '&7換行符號（\n）'
+- '&7目前設置: {lore}:&d無（使用抽取物敘述）'
+
+button_set_consoprize_name: '&c未設置&7[非必須]'
+button_set_consoprize_lore:
+- ''
+- '&d設置安慰獎（物品）'
+- '&7拿著要設置為安慰獎的物品點我一下&a&l左鍵&r&7'
+- '&c&l右鍵&r&7切換安慰獎型態'
+- '&7若要移除安慰獎點我&3&l中鍵'
+- '&7若不設置有可能會抽到空氣'
+button_set_consoprize_name2: '&6金錢 {money} 元'
+button_set_consoprize_lore2:
+- ''
+- '&d設置安慰獎（金錢）'
+- '&a&l左鍵&r&7輸入'
+- '&c&l右鍵&r&7切換安慰獎型態'
+- '&7若要移除安慰獎點我&3&l中鍵'
+- '&7若不設置有可能會抽到空氣'
+
+button_set_key_name: '&c未設置&7[非必須]'
+button_set_key_lore:
+- ''
+- '&d設置抽獎時的需求（物品）'
+- '&7拿著要設置為需求的物品點我一下&a&l左鍵&r&7'
+- '&c&l右鍵&r&7切換型態'
+- '&7若要移除需求點我&3&l中鍵'
+button_set_key_name2: '&6金錢 {money} 元'
+button_set_key_lore2:
+- ''
+- '&d設置抽獎時的需求（金錢）'
+- '&a&l左鍵&r&7輸入'
+- '&c&l右鍵&r&7切換型態'
+- '&7若要移除需求點我&3&l中鍵'
+
+button_set_cd_name: '&6設置冷卻時間&7[非必須]'
+button_set_cd_lore:
+- '&7每隔幾秒可再次使用此抽獎物'
+- '&7目前設置: &3{cd}'
+
+button_set_period_of_use_name: '&6設置使用期限&7[非必須]'
+button_set_period_of_use_lore:
+- '&7超過此使用期限的抽獎物無法使用'
+- '&7若輸入期限是過去式一樣無法使用'
+- '&3&l中鍵&r&7取消使用期限'
+- '&7輸入格式 &byyyy-MM-dd HH:mm:ss&7（24小時制）'
+- '&7例: 1991-01-01 12:34:56'
+- '&7目前設定: &3{date}:&d無'
+
+button_set_sound_name: '&6設置全域音效&7[非必須]'
+button_set_sound_lore:
+- '&3&l中鍵&r&7取消使用音效'
+- '&7輸入格式 &b聲音名稱(大小寫無關),音量,音調(音量音調≧0的小數)'
+- '&7例: BLOCK_ANVIL_PLACE,1,1'
+- '&7目前設定: &3{sound}:&d無'
+
+button_set_add_gifts_lore_name: '&6是否添加獎品明細敘述'
+button_set_add_gifts_lore_lore:
+- '&7若不添加只會有原始物品的敘述'
+- '&7- 添加（&a綠色羊毛&7）'
+- '&7- 不添加（&c紅色羊毛&7）'
+
+button_set_single_extract_name: '&6是否設置為單一抽取'
+button_set_single_extract_lore:
+- '&7單一抽取: 依獎品排序抽取獎品直到抽到1樣獎品為止'
+- '&7(換言之此抽獎物只會抽到一個獎品(含安慰獎))'
+- '&7- 設置（&a綠色羊毛&7）'
+- '&7- 不設置（&c紅色羊毛&7）'
+
+button_set_selectable_name: '&6是否設置為選擇性抽獎'
+button_set_selectable_lore:
+- '&7玩家可從設置的獎品中任意選擇一樣(無關機率及不會廣播)'
+- '&c&l**請注意若設置此項則"單一抽取"會自動關閉且無法設置'
+- '&7- 設置（&a綠色羊毛&7）'
+- '&7- 不設置（&c紅色羊毛&7）'
+
+button_notuse_name: '&8系統保留按鈕'
+
+type_item_name: 物品
+button_edit_gift_lore:
+- ''
+- '&7獎品型態: &3{type}'
+- '&7獎品數量: &3{amount}'
+- '&7中獎機率: &3{chance}％'
+- '&7全服廣播: {broadcast}'
+- '&7音效: &3{sound}'
+- ''
+- '&d&l任意鍵&r&7編輯'
+- '&a&lShift+右鍵&r&7刪除獎品'
+
+button_create_new_gift_name: '&6新增獎品'
+
+button_set_gift_type_name: '&6設置獎品型態（物品）'
+button_set_gift_type_lore:
+- ''
+- '&7拿著要設置為獎品的物品點我一下&a&l左鍵&r&7'
+- '&c&l右鍵&r&7切換型態（切換後會重置獎品數量）'
+button_set_gift_type_name2: '&6設置獎品型態（金錢）'
+button_set_gift_type_lore2:
+- ''
+- '&c&l右鍵&r&7切換型態（切換後會重置獎品數量）'
+
+button_set_gift_amount_name: '&6設置獎品數量'
+button_set_gift_amount_lore:
+- '&7可設置單一數量或範圍數量'
+- '&7若獎品為"物品"只可輸入整數'
+- '&7範圍數量為從指定範圍中隨機選取數量'
+- '&7範圍數量格式: &bmin-max&7（０＜min＜max）'
+- '&7目前設定: &3{amount}:&d無'
+
+button_set_gift_chance_name: '&6設置獎品中獎機率'
+button_set_gift_chance_lore:
+- '&7機率須符合規則：０＜機率≦１００（單位：百分比，可輸入小數）'
+- '&c&l右鍵&r&7設定為"必定獲得"'
+- '&7目前設定： &3{chance}:&c無'
+
+button_set_gift_broadcast_name: '&6設置全服廣播'
+button_set_gift_broadcast_lore:
+- '&7抽中此獎品是否要全服廣播'
+- '&7- 廣播（&a綠色羊毛&7）'
+- '&7- 不廣播（&c紅色羊毛&7）'
+
+button_set_gift_sound_name: '&6設置獎品音效'
+button_set_gift_sound_lore:
+- '&7抽中此獎品的單獨音效(優先於全域音效)'
+- '&3&l中鍵&r&7取消使用音效'
+- '&7輸入格式 &b聲音名稱(大小寫無關),音量,音調(音量音調≧0的小數)'
+- '&7例: BLOCK_ANVIL_PLACE,1,1'
+- '&7目前設定: &3{sound}:&d無'
+
+button_confirm_name: '&a確認'
+button_confirm_lore:
+- '&7若要取消直接關閉頁面即可'
+
+gifts_manager_display: '{item_display} &7[機率: {chance}] [是否廣播: {broadcast}&r&7]'
+button_manager_lore:
+- ''
+- '&7- 抽獎物ID: &d{id}'
+- '&7- 安慰獎: {conso_item}'
+- '&7- 開啟需求: {key_item}'
+- '&7- 冷卻: &d {seconds} &7秒'
+- '&7- 使用期限: &d{date}'
+- '&7- 抽獎音效: &d{sound}'
+- '&7- 是否添加獎品明細: {addLore_symbol}'
+- '&7- 是否單一抽取: {singleExtract_symbol}'
+- '&7- 是否為選擇性獎品: {selectable_symbol}'
+- '&7- 獎品明細:'
+- ' {gifts}'
+- ''
+- '&a&l左鍵&r&7取得此抽獎物'
+- '&9&l右鍵&r&7編輯此抽獎物'
+- '&c&3Shift+右鍵&r&7刪除此抽獎物'
+not_finished_yet_display: '&c======== 此抽獎物尚未完成編輯 ========'
+
+button_create_li_name: '&6創建抽獎物'
+button_create_li_lore:
+- '&7點擊後輸入ID，不可與現有ID重複'
+
+button_next_li_page_name: '&3&l下一頁'
+button_pre_li_page_name: '&3&l上一頁'
+
+# =========== 各式訊息 ===========
+message:
+  LotteryItem_exists: '&c該抽獎物ID已存在。'
+  LotteryItem_not_exists: '&c該ID之抽獎物不存在。'
+  LotteryItem_removed: '&a抽獎物（{id}）已移除。'
+  Input_notice: '&7請於 &c{seconds}&7 秒內完畢或輸入 &ccancel &7取消輸入。'
+  Input_countdown: '&a目前正在輸入中，剩餘 &c{seconds} &a秒'
+  Input_blocking: '&c您現在正在進行輸入，無法執行該動作。'
+  Input_cancel: '&7已取消輸入。'
+  Input_wrong: '&c輸入有誤。'
+  Edit_finished: '&a抽獎物（{id}）已完成保存。'
+  Not_finished_yet: '&c該抽獎物（{id}）尚未完成編輯，缺少：\n{reasons}' 
+  No_permission: '&c你沒有權限使用此指令'
+  Reload_successfully: '&a已重新讀取檔案。'
+  Refresh_successfully: '&a已重製所有玩家身上的抽獎物'
+  No_sound_name: '&c無此音效名稱。'
+reason:
+  No_name: '&7- 抽獎物名稱（抽取物無名稱）'
+  No_lore: '&7- 抽獎物敘述（已關閉添加獎品明細敘述及抽取物無敘述）'
+  No_gifts: '&7- 抽獎物獎品（沒有獎品）'
