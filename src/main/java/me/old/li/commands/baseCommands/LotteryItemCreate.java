@@ -12,7 +12,6 @@ import me.old.li.ServerLotteryItems;
 import me.old.li.Utilss.LIApi;
 import me.old.li.Utilss.Utils;
 import me.old.li.commands.PlayerCommand;
-import me.old.li.ui.BedrockSupport;
 import me.old.li.ui.EditLIPage;
 
 public class LotteryItemCreate implements PlayerCommand {
@@ -43,9 +42,8 @@ public class LotteryItemCreate implements PlayerCommand {
 		List<LotteryItem> liList = sli.getLotteryItems();
 		liList.add(new LotteryItem(args[1]));
 
-		if (BedrockSupport.openEdit((Player) sender, LIApi.getServerLottery(args[1])))
-			return;
 		EditLIPage editPage = new EditLIPage(Config.GUI_CREATE_TITLE, 6, LIApi.getServerLottery(args[1]));
+		editPage.setRequiredPermission("lotteryitem.commands.create");
 //		editPage.setLotteryItem(sli.getLotteryItem(args[1]));
 		editPage.open((Player) sender);
 	}

@@ -16,6 +16,8 @@ public class DeleteGiftConfirm extends DeleteConfirmPage {
 
 	@Override
 	public void onClose(InventoryCloseEvent e) {
+		if (confirm && requiredPermission != null && p != null && !p.hasPermission(requiredPermission))
+			confirm = false;
 		if (confirm) {
 			LotteryItem li = this.previousPage.getLotteryItem();
 			li.getGifts().remove(gift);

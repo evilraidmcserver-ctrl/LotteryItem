@@ -28,7 +28,7 @@ public class Main extends JavaPlugin implements Listener {
 
 	private static Main instance;
 	public static String nmsver;
-	public static Map<Player, LICds> liCds = new HashMap<>();
+	public static Map<java.util.UUID, LICds> liCds = new java.util.concurrent.ConcurrentHashMap<>();
 
 	public static Main getInstance() {
 		return instance;

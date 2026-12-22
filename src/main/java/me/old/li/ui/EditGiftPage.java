@@ -171,19 +171,28 @@ public class EditGiftPage extends Page {
 					@Override
 					boolean setValue(String msg) {
 						String str = msg;
-						if (msg.contains("-")) {
-							String[] temp = msg.split("-");
+						String[] temp = msg.split("-");
+						if (temp.length < 1 || temp.length > 2) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+							return false;
+						}
+						double cap = gift.getRecive() instanceof Money ? Utils.MAX_MONEY_AMOUNT
+								: Utils.MAX_ITEM_AMOUNT;
+						for (String part : temp) {
+							double v = Double.valueOf(part);
+							if (!Double.isFinite(v) || v <= 0 || v > cap) {
+								Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+								return false;
+							}
+						}
+						if (temp.length == 2) {
 							double d1 = Double.valueOf(temp[0]), d2 = Double.valueOf(temp[1]);
 							if (d1 > d2) {
 								Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
 								return false;
 							} else if (d1 == d2) {
-								str = String.valueOf(d1);
+								str = Utils.normalizeNumber(String.valueOf(d1));
 							}
-						}
-						if (msg.equalsIgnoreCase("0")) {
-							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
-							return false;
 						}
 						gift.setAmount(str);
 						b.refresh();
@@ -234,7 +243,7 @@ public class EditGiftPage extends Page {
 					@Override
 					boolean setValue(String msg) {
 						double d = Double.valueOf(msg);
-						if (d > 100) {
+						if (!Double.isFinite(d) || d <= 0 || d > 100) {
 							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
 							return false;
 						}
@@ -320,7 +329,11 @@ public class EditGiftPage extends Page {
 								Utils.sendPluginMessage(p, Config.MESSAGE_NO_SOUND_NAME);
 								return false;
 							}
-							gift.setSound(msg);
+							if (!Utils.isValidSoundSet(msg)) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+							return false;
+						}
+						gift.setSound(msg);
 							bb.refresh();
 							return true;
 						}
@@ -373,6 +386,10 @@ public class EditGiftPage extends Page {
 
 	@Override
 	public void onClose(InventoryCloseEvent e) {
+		if (requiredPermission != null && p != null && !p.hasPermission(requiredPermission)) {
+			this.openPrevioudPage(p);
+			return;
+		}
 		if (!gift.isFinished()) {
 			this.previousPage.getLotteryItem().getGifts().remove(gift);
 		}

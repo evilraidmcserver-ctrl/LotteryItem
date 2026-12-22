@@ -1,6 +1,7 @@
 package me.old.li.ui;
 
 import java.util.HashMap;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +39,11 @@ public class Page {
 	protected boolean realClose;
 	protected boolean allCancel;
 
+	/** 本次開啟的一次性 session id，與 inventory 實例一起核對點擊/關閉事件。 */
+	protected UUID sessionId;
+	/** 開啟此頁面所需的權限（null = 不檢查）；點擊時重驗，權限被撤銷立即失效。 */
+	protected String requiredPermission;
+
 	public Page(String title, int size) {
 		this.previousPage = null;
 		this.goNextPage = false;
@@ -57,31 +63,73 @@ public class Page {
 	}
 
 	public void open() {
-		// this.init();
-		p.openInventory(inv);
+		if (p != null && p.isOnline())
+			p.openInventory(inv);
 	}
 
 	public void open(Player p) {
 		this.p = p;
+		this.sessionId = UUID.randomUUID();
+		final UUID sid = this.sessionId;
 		Main.getInstance().getInvManager().setPlayerSession(p, this);
 		this.init();
-		Bukkit.getScheduler().runTask(Main.getInstance(), () -> this.open());
+		// 延遲開啟時核對 session 仍是本次開啟，避免舊的排程蓋掉新 GUI（競態）
+		Bukkit.getScheduler().runTask(Main.getInstance(), () -> {
+			if (sid.equals(this.sessionId)
+					&& Main.getInstance().getInvManager().getPlayerSession(p) == this)
+				this.open();
+		});
 	}
 
 	public void openWithoudInit() {
+		this.sessionId = UUID.randomUUID();
+		final UUID sid = this.sessionId;
 		Main.getInstance().getInvManager().setPlayerSession(p, this);
-		Bukkit.getScheduler().runTask(Main.getInstance(), () -> this.open());
+		Bukkit.getScheduler().runTask(Main.getInstance(), () -> {
+			if (sid.equals(this.sessionId)
+					&& Main.getInstance().getInvManager().getPlayerSession(p) == this)
+				this.open();
+		});
+	}
+
+	public UUID getSessionId() {
+		return sessionId;
+	}
+
+	public Inventory getInventory() {
+		return inv;
+	}
+
+	public void setRequiredPermission(String requiredPermission) {
+		this.requiredPermission = requiredPermission;
+	}
+
+	public String getRequiredPermission() {
+		return requiredPermission;
+	}
+
+	/** 事件的 top inventory 必須是本 session 的 inventory 實例，且 session 仍為目前 session。 */
+	public boolean isSessionFor(Player player, Inventory top) {
+		return player != null && player.equals(this.p) && top != null && top == this.inv
+				&& Main.getInstance().getInvManager().getPlayerSession(player) == this;
 	}
 
 	public void openNextPage(Page page, Player p) {
 		this.goNextPage = true;
 		this.realClose = false;
 		page.previousPage = this;
+		if (page.requiredPermission == null)
+			page.requiredPermission = this.requiredPermission;
 		p.closeInventory();
 		page.open(p);
 	}
 
 	public void openPrevioudPage(Player p) {
+		if (this.previousPage == null) {
+			if (Main.getInstance().getInvManager().getPlayerSession(p) == this)
+				Main.getInstance().getInvManager().setPlayerSession(p, null);
+			return;
+		}
 		this.previousPage.goNextPage = false;
 		this.previousPage.realClose = true;
 		this.previousPage.open(p);
@@ -104,7 +152,9 @@ public class Page {
 	}
 
 	public void onClose(InventoryCloseEvent e) {
-		Main.getInstance().getInvManager().setPlayerSession(this.p, null);
+		// 只清掉自己的 session，避免舊頁面的 close 事件清掉新頁面 session
+		if (Main.getInstance().getInvManager().getPlayerSession(this.p) == this)
+			Main.getInstance().getInvManager().setPlayerSession(this.p, null);
 	}
 
 	abstract class Button {
@@ -122,7 +172,7 @@ public class Page {
 		}
 
 		public ItemStack getDisplayItem() {
-			return display.clone();
+			return display == null ? null : display.clone();
 		}
 
 		public int getSlot() {
@@ -131,7 +181,8 @@ public class Page {
 
 		public void refresh() {
 			this.setDisplayItem();
-			inv.setItem(slot, display);
+			if (slot >= 0 && slot < inv.getSize())
+				inv.setItem(slot, display);
 		}
 
 		public void inputButton() {

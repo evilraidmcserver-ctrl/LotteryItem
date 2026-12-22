@@ -18,7 +18,8 @@ public class Money implements ConfigurationSerializable, Cloneable {
 	}
 
 	public Money(Map<String, Object> map) {
-		this.m = (double) map.get("money");
+		Object v = map.get("money");
+		this.m = v instanceof Number ? ((Number) v).doubleValue() : Double.NaN;
 	}
 
 	@Override

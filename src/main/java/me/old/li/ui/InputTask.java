@@ -46,8 +46,11 @@ public class InputTask extends BukkitRunnable {
 
 	private void closeInputStatus() {
 		page.inputing = false;
-		page.open();
 		HandlerList.unregisterAll(listener);
+		// session 已被取代/清除或玩家離線時不重開舊 GUI
+		if (page.p != null && page.p.isOnline()
+				&& Main.getInstance().getInvManager().getPlayerSession(page.p) == page)
+			page.open();
 	}
 
 }

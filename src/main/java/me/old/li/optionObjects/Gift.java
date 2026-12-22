@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -64,10 +65,14 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 			this.receiveItem = (ItemStack) o;
 		if (o instanceof Money)
 			this.receiveMoney = (Money) o;
-		this.amount = (String) map.get("amount");
-		this.chance = (double) map.get("chance");
-		this.broadcast = (boolean) map.get("broadcast");
-		this.sound = (String) map.get("sound");
+		Object amt = map.get("amount");
+		this.amount = amt == null ? null : String.valueOf(amt);
+		Object ch = map.get("chance");
+		this.chance = ch instanceof Number ? ((Number) ch).doubleValue() : 0;
+		Object bc = map.get("broadcast");
+		this.broadcast = bc instanceof Boolean && (Boolean) bc;
+		Object sd = map.get("sound");
+		this.sound = sd == null ? null : String.valueOf(sd);
 	}
 
 	@Override
@@ -90,7 +95,68 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 	}
 
 	public void setAmount(String str) {
-		amount = str;
+		if (str == null) {
+			amount = null;
+			return;
+		}
+		// 正規化："3.0" -> "3"、"3.0-5.0" -> "3-5"，避免 Integer.valueOf("3.0") 例外
+		String[] parts = str.trim().split("-");
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < parts.length; i++) {
+			String n = Utils.normalizeNumber(parts[i]);
+			if (i > 0)
+				sb.append("-");
+			sb.append(n == null ? parts[i].trim() : n);
+		}
+		amount = sb.toString();
+	}
+
+	/**
+	 * 解析並驗證 amount（單值或範圍）。不合法丟 IllegalArgumentException。
+	 * 物品獎品必須是 1..MAX_ITEM_AMOUNT 的整數；金錢獎品必須有限、正數且不超過上限。
+	 */
+	private double[] parseAmountRange() {
+		if (amount == null || amount.trim().isEmpty())
+			throw new IllegalArgumentException("gift amount is null");
+		if (getRecive() == null)
+			throw new IllegalArgumentException("gift receive is null");
+		String[] parts = amount.trim().split("-");
+		if (parts.length < 1 || parts.length > 2)
+			throw new IllegalArgumentException("gift amount format: " + amount);
+		double[] vals = new double[parts.length];
+		for (int i = 0; i < parts.length; i++) {
+			try {
+				vals[i] = Double.parseDouble(parts[i].trim());
+			} catch (NumberFormatException e) {
+				throw new IllegalArgumentException("gift amount not a number: " + amount);
+			}
+			boolean ok = receiveItem != null ? Utils.isValidItemAmount(vals[i])
+					: Utils.isValidMoneyAmount(vals[i]);
+			if (!ok)
+				throw new IllegalArgumentException("gift amount out of range: " + amount);
+		}
+		if (vals.length == 2 && vals[0] > vals[1])
+			throw new IllegalArgumentException("gift amount range reversed: " + amount);
+		return vals;
+	}
+
+	/** 設定層級驗證（允許範圍）：給獎/兌換前先驗證所有獎品。 */
+	public boolean isAmountConfigValid() {
+		try {
+			parseAmountRange();
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
+		return Double.isFinite(chance) && chance >= 0 && chance <= 100;
+	}
+
+	/** 已抽出結果驗證（必須是單值）。 */
+	public boolean isResolvedAmountValid() {
+		try {
+			return parseAmountRange().length == 1;
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
 	}
 
 	public String getAmount() {
@@ -164,9 +230,9 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 	public String getDisplayName() {
 		if (this.getRecive() instanceof ItemStack) {
 			String itemName = Utils.getItemName((ItemStack) this.getRecive());
-			return Config.ITEM_DISPLAY.replace("{item_name}", itemName).replace("{amount}", this.getAmount());
+			return Config.ITEM_DISPLAY.replace("{item_name}", itemName).replace("{amount}", this.getAmount() == null ? "?" : this.getAmount());
 		} else if (this.getRecive() instanceof Money) {
-			return Config.MONEY_DISPLAY.replace("{amount}", this.getAmount()).replace("{item_name}",
+			return Config.MONEY_DISPLAY.replace("{amount}", this.getAmount() == null ? "?" : this.getAmount()).replace("{item_name}",
 					Config.TYPE_MONEY_NAME);
 		}
 		return null;
@@ -176,38 +242,45 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 	public String getDisplay() {
 		if (this.receiveItem != null) {
 			String name = Utils.getItemName(this.receiveItem);
-			return Config.ITEM_DISPLAY.replace("{item_name}", name).replace("{amount}", amount);
+			return Config.ITEM_DISPLAY.replace("{item_name}", name).replace("{amount}", amount == null ? "?" : amount);
 		}
 		if (this.receiveMoney != null) {
 			String name = Config.MONEY_DISPLAY.replace("{item_name}", Config.TYPE_MONEY_NAME);
-			return name.replace("{amount}", amount);
+			return name.replace("{amount}", amount == null ? "?" : amount);
 		}
 		return null;
 	}
 
 	public Gift draw() {
 		Gift g = this.clone();
-		if (g.amount.split("-").length == 2) {
-			double d1 = Double.valueOf(g.amount.split("-")[0]);
-			double d2 = Double.valueOf(g.amount.split("-")[1]);
-
-			g.amount = String.valueOf((int) (Math.random() * (d2 - d1 + 1) + d1));
-
+		double[] vals = g.parseAmountRange();
+		if (vals.length == 1) {
+			g.amount = Utils.normalizeNumber(String.valueOf(vals[0]));
+		} else if (g.receiveItem != null) {
+			long lo = (long) vals[0], hi = (long) vals[1];
+			long v = lo + (long) (Math.random() * (hi - lo + 1));
+			if (v > hi)
+				v = hi;
+			g.amount = String.valueOf(v);
+		} else {
+			// 金錢範圍：以分為單位隨機，避免小數誤差
+			long loCents = (long) Math.ceil(vals[0] * 100);
+			long hiCents = (long) Math.floor(vals[1] * 100);
+			if (hiCents < loCents)
+				hiCents = loCents;
+			long cents = loCents + (long) (Math.random() * (hiCents - loCents + 1));
+			if (cents > hiCents)
+				cents = hiCents;
+			g.amount = Utils.normalizeNumber(String.valueOf(cents / 100.0));
 		}
 		return g;
 	}
 
 	public void draw(List<OptionObject> source) {
+		if (!Double.isFinite(chance) || chance <= 0 || chance > 100)
+			return;
 		if (Math.random() * 10000000 + 1 <= chance * 100000) {
-			Gift g = this.clone();
-			if (g.amount.split("-").length == 2) {
-				double d1 = Double.valueOf(g.amount.split("-")[0]);
-				double d2 = Double.valueOf(g.amount.split("-")[1]);
-
-				g.amount = String.valueOf((int) (Math.random() * (d2 - d1 + 1) + d1));
-
-			}
-			source.add(g);
+			source.add(this.draw());
 		}
 	}
 
@@ -218,23 +291,39 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 
 	@Override
 	public void executeGive(Player p) {
+		if (!isResolvedAmountValid()) {
+			Bukkit.getLogger().warning("[LotteryItem] 獎品數量/金額不合法，未給獎: " + this);
+			return;
+		}
+		double value = parseAmountRange()[0];
 		if (this.receiveItem != null) {
-			if (LIApi.isLotteryItem(this.receiveItem)) {
-				String key = Utils.getLiKey(this.receiveItem);
-				this.receiveItem = ((LotteryItem) Saves.getConfig().get(key)).buildItem();
+			ItemStack give = this.receiveItem.clone();
+			if (LIApi.isLotteryItem(give)) {
+				String key = Utils.getLiKey(give);
+				Object saved = key == null ? null : Saves.getConfig().get(key);
+				if (!(saved instanceof LotteryItem)) {
+					Bukkit.getLogger().warning("[LotteryItem] 獎品抽獎物不存在，未給獎: " + key);
+					return;
+				}
+				give = ((LotteryItem) saved).buildItem();
 			}
-			this.receiveItem.setAmount(Integer.valueOf(amount));
-			Map<Integer, ItemStack> map = p.getInventory().addItem(this.receiveItem);
+			give.setAmount((int) value);
+			Map<Integer, ItemStack> map = p.getInventory().addItem(give);
 			if (map.size() > 0) {
 				Utils.sendPluginMessage(p, Config.INVENTORY_FULL);
-				for (ItemStack is : map.values()) {
+				for (ItemStack is : map.values())
 					p.getWorld().dropItemNaturally(p.getLocation(), is);
-				}
 			}
 			return;
 		}
 		if (this.receiveMoney != null) {
-			Hooker.getEconomy().depositPlayer(p, Double.valueOf(amount));
+			if (Hooker.getEconomy() == null) {
+				Bukkit.getLogger().warning("[LotteryItem] 經濟插件不存在，金錢獎品未入帳: " + this);
+				return;
+			}
+			net.milkbowl.vault.economy.EconomyResponse resp = Hooker.getEconomy().depositPlayer(p, value);
+			if (resp == null || !resp.transactionSuccess())
+				Bukkit.getLogger().warning("[LotteryItem] 金錢獎品入帳失敗: " + p.getName() + " " + this);
 		}
 	}
 
@@ -245,40 +334,38 @@ public class Gift extends OptionObject implements ConfigurationSerializable, Com
 	}
 
 	public boolean isSingleAmount() {
-		if (this.amount.contains("-"))
+		try {
+			double[] vals = parseAmountRange();
+			return vals.length == 1 && vals[0] <= 1;
+		} catch (IllegalArgumentException e) {
 			return false;
-		if (Integer.valueOf(this.amount) > 1)
-			return false;
-		return true;
+		}
 	}
 
 	@Override
 	public int compareTo(Gift g2) {
-		int x = (int) (((g2.getChance() - this.getChance()) * 100000) / 100);
-//		int y = (int) (((this.getChance() - g2.getChance()) * 100000) / 100);
-		int z = this.getItemName().compareTo(g2.getItemName());
-		double d1 = Double.valueOf(this.getAmount().split("-")[0]);
-		double d2 = Double.valueOf(g2.getAmount().split("-")[0]);
-		int w = (int) (((d1 - d2) * 100000) / 100);
-
-		if (w == 0) {
-			int l1 = this.getAmount().split("-").length;
-			int l2 = g2.getAmount().split("-").length;
-			if (l1 != l2)
-				w = l1 - l2;
-			else {
-				d1 = l1 > 1 ? Double.valueOf(this.getAmount().split("-")[1]) : d1;
-				d2 = l2 > 1 ? Double.valueOf(g2.getAmount().split("-")[1]) : d2;
-				w = (int) (((d1 - d2) * 100000) / 100);
-			}
-		}
-
-		if (x == 0) {
-			if (z == 0)
-				return w;
+		int x = Double.compare(g2.getChance(), this.getChance());
+		if (x != 0)
+			return x;
+		String n1 = this.getItemName(), n2 = g2.getItemName();
+		int z = (n1 == null ? "" : n1).compareTo(n2 == null ? "" : n2);
+		if (z != 0)
 			return z;
+		double[] a = amountOrZero(), b = g2.amountOrZero();
+		int w = Double.compare(a[0], b[0]);
+		if (w != 0)
+			return w;
+		if (a.length != b.length)
+			return a.length - b.length;
+		return a.length > 1 ? Double.compare(a[1], b[1]) : 0;
+	}
+
+	private double[] amountOrZero() {
+		try {
+			return parseAmountRange();
+		} catch (IllegalArgumentException e) {
+			return new double[] { 0 };
 		}
-		return x;
 	}
 
 }

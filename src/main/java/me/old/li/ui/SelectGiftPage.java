@@ -1,79 +1,54 @@
 package me.old.li.ui;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
 
 import me.old.li.LotteryItem;
-import me.old.li.Main;
 import me.old.li.Utilss.ItemBuilder;
-import me.old.li.Utilss.LICds;
 import me.old.li.Utilss.SelectableLotteryExecuter;
 import me.old.li.optionObjects.Gift;
 
 public class SelectGiftPage extends Page {
 
-	private SelectableLotteryExecuter sle;
+	private final SelectableLotteryExecuter sle;
+	private final UUID token;
 
-	public SelectGiftPage(String title, int size, LotteryItem li, SelectableLotteryExecuter sle) {
+	public SelectGiftPage(String title, int size, LotteryItem li, SelectableLotteryExecuter sle, UUID token) {
 		super(title, size);
-		// TODO Auto-generated constructor stub
 		this.lotteryItem = li;
 		this.sle = sle;
+		this.token = token;
 		this.allCancel = true;
 	}
 
 	@Override
 	public void init() {
 		List<Gift> gifts = lotteryItem.getGifts();
-		for (int i = 0; i < gifts.size(); i++) {
+		int limit = Math.min(gifts.size(), this.inv.getSize());
+		for (int i = 0; i < limit; i++) {
+			final Gift gift = gifts.get(i);
 			new Button(i) {
 
 				@Override
 				protected void execute(Player p, InventoryClickEvent e) {
 					e.setCancelled(true);
-					Gift g = gifts.get(this.getSlot()).draw();
-
-					ItemStack hand = p.getInventory().getItemInMainHand().clone();
-					hand.setAmount(1);
-					if (!p.hasPermission("lotteryitem.tester"))
-						p.getInventory().removeItem(hand);
-
-					// 加入冷卻以及刪除物品
-					if (sle.getLottery().hasCoolDown()) {
-						LICds liCds = Main.liCds.get(p);
-						liCds.addLotteryItem(sle.getLottery().getItemId(), sle.getLottery().getCoolDown());
-					}
-					if (sle.getLottery().hasKey()) {
-						sle.getLottery().getKey().executeRemove(p);
-						sle.showConsumeKey();
-					}
-					// 顯示消耗物品
-					sle.showUseDisplay();
-					// 顯示獲得物品
-					sle.showGiftDisplay(g);
-					// 播放聲音
-					if (sle.getLottery().hasSoundSet())
-						sle.playSound(sle.getLottery().getSoundSet());
-					// 給物品
-					g.executeGive(p);
-
+					// 原子兌換：重驗 session token、抽獎物/鑰匙扣除、冷卻與期限，任一失敗不給獎
+					sle.redeemSelected(this.getSlot(), gift, token);
 					p.closeInventory();
-					// 清除不良物品
-					if (!gifts.get(this.getSlot()).isSingleAmount()) {
-						if (p.getInventory().contains(display))
-							p.getInventory().remove(display);
-						p.updateInventory();
-					}
 				}
 
 				@Override
 				protected void setDisplayItem() {
-					ItemBuilder ib = new ItemBuilder(gifts.get(this.getSlot()).buildItem());
-					if (!gifts.get(this.getSlot()).isSingleAmount())
-						ib.setName(gifts.get(this.getSlot()).getDisplayName());
+					ItemStack built = gift.buildItem();
+					ItemBuilder ib = new ItemBuilder(
+							built == null ? new ItemStack(org.bukkit.Material.BARRIER) : built);
+					if (!gift.isSingleAmount())
+						ib.setName(gift.getDisplayName());
 					ItemStack dis = ib.getItem();
 					this.display = dis;
 				}
@@ -82,6 +57,13 @@ public class SelectGiftPage extends Page {
 		}
 
 		this.buttons.forEach((k, v) -> v.refresh());
+	}
+
+	@Override
+	public void onClose(InventoryCloseEvent e) {
+		// 未兌換就關閉：取消 pending session，避免之後用舊 session 領獎
+		sle.cancelPending(token);
+		super.onClose(e);
 	}
 
 }

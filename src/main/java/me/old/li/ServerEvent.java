@@ -2,6 +2,7 @@ package me.old.li;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -17,8 +18,11 @@ import me.old.li.ui.Page;
 
 public class ServerEvent implements Listener {
 
-	@EventHandler
+	@EventHandler(priority = EventPriority.HIGH)
 	public void onLotteryItemInteract(PlayerInteractEvent e) {
+		// 已被其他插件取消（保護區等）就不觸發抽獎
+		if (e.isCancelled() || e.useItemInHand() == org.bukkit.event.Event.Result.DENY)
+			return;
 		// Check is main hand
 		if (e.getHand() != EquipmentSlot.HAND)
 			return;
@@ -27,45 +31,47 @@ public class ServerEvent implements Listener {
 			return;
 		Player p = e.getPlayer();
 		ItemStack oriItem = e.getItem();
-		ItemStack handItem;
 		// Check item not null
 		if (Utils.isNullableItem(oriItem))
 			return;
-		handItem = oriItem.clone();
+		ItemStack handItem = oriItem.clone();
 		handItem.setAmount(1);
 		// Check item is a lottery item
 		if (!LIApi.isLotteryItem(handItem))
 			return;
 		e.setCancelled(true);
+		// 已有 GUI session 或可選獎品 pending session 時拒絕再觸發（防競態重複領獎）
+		if (Main.getInstance().getInvManager().getPlayerSession(p) != null
+				|| SelectableLotteryExecuter.hasPending(p))
+			return;
 		// Check if key lottery item not exsits
 		String liKey = Utils.getLiKey(handItem);
-		if (!Saves.getConfig().contains(liKey)) {
+		Object saved = liKey == null ? null : Saves.getConfig().get(liKey);
+		if (!(saved instanceof LotteryItem)) {
 			Utils.sendPluginMessage(p, Config.LOTTERYITEM_NOT_AVAILABLE);
 			return;
 		}
-		LotteryItem li = (LotteryItem) Saves.getConfig().get(liKey);
+		LotteryItem li = (LotteryItem) saved;
 		if (li.isSelectable()) {
 			SelectableLotteryExecuter sle = new SelectableLotteryExecuter(p, li);
 			sle.execute();
 			return;
 		}
-		// 檢查是否蹲下全開
+		// 檢查是否蹲下全開（扣除由 executer 原子處理，失敗即停止）
 		int openCount = 1;
 		if (p.isSneaking() && Config.SETTINGS_BATCH_OPEN)
-			openCount = oriItem.getAmount();
+			openCount = Math.min(oriItem.getAmount(), 64);
 		for (int i = 1; i <= openCount; i++) {
 			LotteryExecuter le = new LotteryExecuter(p, li);
-			boolean b = le.execute();
-			if (!b)
+			if (!le.execute())
 				break;
-
-			if (b && !p.hasPermission("lotteryitem.tester"))
-				p.getInventory().removeItem(handItem);
 		}
 	}
 
 	@EventHandler
 	public void onCommandPro(PlayerCommandPreprocessEvent e) {
+		if (e.isCancelled())
+			return;
 		Player p = e.getPlayer();
 
 		Page page = Main.getInstance().getInvManager().getPlayerSession(p);

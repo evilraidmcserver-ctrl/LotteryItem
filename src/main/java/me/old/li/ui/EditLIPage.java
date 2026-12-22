@@ -279,6 +279,10 @@ public class EditLIPage extends Page {
 						@Override
 						boolean setValue(String msg) {
 							double amount = Double.valueOf(msg);
+							if (!Double.isFinite(amount) || amount < 0 || amount > Utils.MAX_MONEY_AMOUNT) {
+								Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+								return false;
+							}
 							cp.setReciveMoney(amount == 0 ? null : new Money(amount));
 
 							b.refresh();
@@ -377,6 +381,10 @@ public class EditLIPage extends Page {
 						@Override
 						boolean setValue(String msg) {
 							double amount = Double.valueOf(msg);
+							if (!Double.isFinite(amount) || amount < 0 || amount > Utils.MAX_MONEY_AMOUNT) {
+								Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+								return false;
+							}
 							key.setReciveMoney(amount == 0 ? null : new Money(amount));
 
 							b.refresh();
@@ -430,10 +438,22 @@ public class EditLIPage extends Page {
 
 			@Override
 			protected void execute(Player p, InventoryClickEvent e) {
+				e.setCancelled(true);
 				new InputHandler(p, page, InputType.INTEGER_INCLUDE_ZERO) {
 					@Override
 					boolean setValue(String msg) {
-						page.getLotteryItem().setCoolDown(Integer.valueOf(msg));
+						long cd;
+						try {
+							cd = Long.parseLong(msg);
+						} catch (NumberFormatException ex) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+							return false;
+						}
+						if (cd < 0 || cd > Utils.MAX_COOLDOWN_SECONDS) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
+							return false;
+						}
+						page.getLotteryItem().setCoolDown((int) cd);
 
 						b.refresh();
 						return true;
@@ -521,6 +541,10 @@ public class EditLIPage extends Page {
 								Sound.valueOf(sound);
 							} catch (IllegalArgumentException e) {
 								Utils.sendPluginMessage(p, Config.MESSAGE_NO_SOUND_NAME);
+								return false;
+							}
+							if (!Utils.isValidSoundSet(msg)) {
+								Utils.sendPluginMessage(p, Config.MESSAGE_INPUT_WRONG);
 								return false;
 							}
 							page.getLotteryItem().setSoundSet(msg);
@@ -787,7 +811,10 @@ public class EditLIPage extends Page {
 	public void onClose(InventoryCloseEvent e) {
 		Player p = (Player) e.getPlayer();
 
-		if (realClose) {
+		if (realClose && requiredPermission != null && !p.hasPermission(requiredPermission)) {
+			// 權限已被撤銷：不存檔
+			Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+		} else if (realClose) {
 			// 若抽獎物尚未完成不做任何事
 			if (!this.getLotteryItem().isFinished()) {
 				Utils.sendPluginMessage(p,

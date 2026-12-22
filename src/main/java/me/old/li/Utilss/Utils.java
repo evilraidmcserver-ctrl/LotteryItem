@@ -29,6 +29,54 @@ import net.md_5.bungee.api.chat.TextComponent;
 
 public class Utils {
 
+	// 數量/金額/冷卻上限：防止 Infinity、超大數值刷獎或讓經濟系統溢位
+	public static final int MAX_ITEM_AMOUNT = 2304; // 36 格 * 64
+	public static final double MAX_MONEY_AMOUNT = 1_000_000_000d;
+	public static final int MAX_COOLDOWN_SECONDS = 2_592_000; // 30 天
+	public static final float MAX_SOUND_VALUE = 100f;
+
+	public static boolean isValidMoneyAmount(double v) {
+		return Double.isFinite(v) && v > 0 && v <= MAX_MONEY_AMOUNT;
+	}
+
+	public static boolean isValidItemAmount(double v) {
+		return Double.isFinite(v) && v >= 1 && v <= MAX_ITEM_AMOUNT && v == Math.floor(v);
+	}
+
+	/** 正規化數字字串："3.0" -> "3"，"3.50" -> "3.5"；無法解析回傳 null。 */
+	public static String normalizeNumber(String s) {
+		if (s == null)
+			return null;
+		try {
+			double d = Double.parseDouble(s.trim());
+			if (!Double.isFinite(d))
+				return null;
+			if (d == Math.floor(d) && Math.abs(d) <= 9_007_199_254_740_992d)
+				return String.valueOf((long) d);
+			return String.valueOf(d);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	/** 音效設定 "NAME,volume,pitch" 是否合法（名稱存在、數值有限且有上限）。 */
+	public static boolean isValidSoundSet(String soundStr) {
+		if (soundStr == null)
+			return false;
+		String[] parts = soundStr.split(",");
+		if (parts.length != 3)
+			return false;
+		try {
+			org.bukkit.Sound.valueOf(parts[0].trim().toUpperCase());
+			float volume = Float.parseFloat(parts[1].trim());
+			float pitch = Float.parseFloat(parts[2].trim());
+			return Float.isFinite(volume) && Float.isFinite(pitch) && volume >= 0 && pitch >= 0
+					&& volume <= MAX_SOUND_VALUE && pitch <= MAX_SOUND_VALUE;
+		} catch (IllegalArgumentException e) {
+			return false;
+		}
+	}
+
 	public static void sendPluginMessage(CommandSender sender, String message) {
 		sender.sendMessage(
 				Config.SETTINGS_PLUGIN_PREFIX + " §r" + ChatColor.translateAlternateColorCodes('&', message));
@@ -127,8 +175,9 @@ public class Utils {
 	public static void replaceSinglePlayer(Player p, LotteryItem li) {
 		String liId = li.getItemId();
 		// Clear cds
-		if (Main.liCds.containsKey(p) && Main.liCds.get(p).hasLotteryItem(liId))
-			Main.liCds.get(p).removeLotteryItem(liId);
+		LICds cds = Main.liCds.get(p.getUniqueId());
+		if (cds != null && cds.hasLotteryItem(liId))
+			cds.removeLotteryItem(liId);
 
 		for (int i = 0; i < p.getInventory().getSize(); i++) {
 			ItemStack is = p.getInventory().getItem(i);
@@ -188,6 +237,24 @@ public class Utils {
 		return is;
 	}
 
+	private static int amountParts(String amount) {
+		return amount == null ? 1 : amount.split("-").length;
+	}
+
+	private static double parseAmountPart(String amount, int idx) {
+		if (amount == null)
+			return 0;
+		String[] parts = amount.split("-");
+		if (idx >= parts.length)
+			return 0;
+		try {
+			double d = Double.parseDouble(parts[idx].trim());
+			return Double.isFinite(d) ? d : 0;
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
 	public static void sortGifts(List<Gift> gifts, int order) {
 		Collections.sort(gifts, new Comparator<Gift>() {
 			@Override
@@ -195,18 +262,18 @@ public class Utils {
 				int x = (int) (((g2.getChance() - g1.getChance()) * 100000) / 100);
 				int y = (int) (((g1.getChance() - g2.getChance()) * 100000) / 100);
 				int z = g1.getItemName().compareTo(g2.getItemName());
-				double d1 = Double.valueOf(g1.getAmount().split("-")[0]);
-				double d2 = Double.valueOf(g2.getAmount().split("-")[0]);
+				double d1 = parseAmountPart(g1.getAmount(), 0);
+				double d2 = parseAmountPart(g2.getAmount(), 0);
 				int w = (int) (((d1 - d2) * 100000) / 100);
 
 				if (w == 0) {
-					int l1 = g1.getAmount().split("-").length;
-					int l2 = g2.getAmount().split("-").length;
+					int l1 = amountParts(g1.getAmount());
+					int l2 = amountParts(g2.getAmount());
 					if (l1 != l2)
 						w = l1 - l2;
 					else {
-						d1 = l1 > 1 ? Double.valueOf(g1.getAmount().split("-")[1]) : d1;
-						d2 = l2 > 1 ? Double.valueOf(g2.getAmount().split("-")[1]) : d2;
+						d1 = l1 > 1 ? parseAmountPart(g1.getAmount(), 1) : d1;
+						d2 = l2 > 1 ? parseAmountPart(g2.getAmount(), 1) : d2;
 						w = (int) (((d1 - d2) * 100000) / 100);
 					}
 				}

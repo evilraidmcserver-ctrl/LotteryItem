@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import me.old.li.Config;
 import me.old.li.LotteryItem;
 import me.old.li.Main;
+import me.old.li.files.Saves;
 import me.old.li.optionObjects.Gift;
 import me.old.li.optionObjects.OptionObject;
 import net.kyori.adventure.text.Component;
@@ -24,6 +25,8 @@ public class LotteryExecuter {
 	protected Player p;
 	protected LotteryItem li;
 	protected List<OptionObject> results;
+	/** 一次性兌換旗標：任何兌換嘗試（成功或失敗）後都不可重用同一個 executer。 */
+	protected boolean consumed;
 
 	public LotteryExecuter(Player p, LotteryItem li) {
 		this.p = p;
@@ -32,41 +35,251 @@ public class LotteryExecuter {
 	}
 
 	public boolean execute() {
+		if (consumed)
+			return false;
+		if (!refreshFromConfig())
+			return false;
 		if (checkFirst())
 			return false;
-		// 加入冷卻以及刪除物品
-		if (li.hasCoolDown()) {
-			LICds liCds = Main.liCds.get(p);
-			liCds.addLotteryItem(li.getItemId(), li.getCoolDown());
+		try {
+			draw();
+		} catch (Throwable t) {
+			Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 抽獎失敗（獎品設定不合法），未扣除任何物品", t);
+			Utils.sendPluginMessage(p, Config.LOTTERYITEM_NOT_AVAILABLE);
+			return false;
 		}
-		// 扣除開啟需求物品
+		return redeem(results);
+	}
+
+	/**
+	 * 兌換時重新從設定載入抽獎物：管理員在 GUI/表單開啟期間刪除或修改設定，
+	 * 以最新設定為準；已被刪除則拒絕兌換。
+	 */
+	protected boolean refreshFromConfig() {
+		Object saved = Saves.getConfig().get(li.getItemId());
+		if (!(saved instanceof LotteryItem)) {
+			Utils.sendPluginMessage(p, Config.LOTTERYITEM_NOT_AVAILABLE);
+			return false;
+		}
+		this.li = ((LotteryItem) saved).clone();
+		return true;
+	}
+
+	/**
+	 * 原子兌換：先驗證所有獎品，再依序成功扣除抽獎物（PDC 核對）與鑰匙、
+	 * 原子搶占冷卻，最後才給獎。任一步失敗都不給獎，已扣除的會退回。
+	 * 給獎前的所有驗證都完成後才開始扣除，避免給獎後例外保留抽獎物刷獎。
+	 */
+	public boolean redeem(List<OptionObject> prizes) {
+		if (consumed)
+			return false;
+		consumed = true;
+		if (p == null || !p.isOnline())
+			return false;
+		if (prizes == null)
+			prizes = new ArrayList<>();
+		// 兌換當下重驗期限/冷卻/鑰匙（GUI 開啟期間狀態可能已改變）
+		if (checkFirst())
+			return false;
+		if (!validatePrizes(prizes)) {
+			Bukkit.getLogger().warning("[LotteryItem] 獎品/鑰匙/音效設定不合法，拒絕兌換: " + li.getItemId());
+			Utils.sendPluginMessage(p, Config.LOTTERYITEM_NOT_AVAILABLE);
+			return false;
+		}
+		// 1) 扣除抽獎物（核對 PDC id，成功扣除才繼續）
+		Deduction deduction = deductLotteryItem();
+		if (deduction == null) {
+			Utils.sendPluginMessage(p, Config.LOTTERYITEM_NOT_AVAILABLE);
+			return false;
+		}
+		// 2) 扣除鑰匙（成功扣除才繼續，失敗退回抽獎物）
+		boolean keyDeducted = false;
 		if (li.hasKey()) {
-			li.getKey().executeRemove(p);
-			showConsumeKey();
+			if (!li.getKey().executeRemove(p)) {
+				refundLotteryItem(deduction);
+				Utils.sendPluginMessage(p, Config.LOTTERYITEM_NO_KEY);
+				return false;
+			}
+			keyDeducted = true;
 		}
-		// 開始抽獎
-		draw();
-		// 顯示消耗物品
-		showUseDisplay();
-		// 顯示獲得物品
-		showGetDisplay();
+		// 3) 原子搶占冷卻（失敗退回鑰匙與抽獎物）
+		if (li.hasCoolDown()) {
+			LICds cds = Main.liCds.computeIfAbsent(p.getUniqueId(), k -> new LICds());
+			if (!cds.tryClaim(li.getItemId(), li.getCoolDown())) {
+				if (keyDeducted)
+					li.getKey().refundRemove(p);
+				refundLotteryItem(deduction);
+				showCdDisplay();
+				return false;
+			}
+		}
+		// 4) 扣除全部成功後才給獎；顯示/音效例外不影響已完成的兌換
+		if (keyDeducted) {
+			try {
+				showConsumeKey();
+			} catch (Throwable t) {
+				Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 顯示鑰匙消耗失敗", t);
+			}
+		}
+		try {
+			showUseDisplay();
+		} catch (Throwable t) {
+			Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 顯示使用訊息失敗", t);
+		}
+		if (prizes.isEmpty()) {
+			Utils.sendPluginMessage(p, Config.LOTTERYITEM_GET_SHIT);
+		} else {
+			for (OptionObject o : prizes) {
+				try {
+					showGiftDisplay(o);
+				} catch (Throwable t) {
+					Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 顯示獎品失敗", t);
+				}
+				try {
+					o.executeGive(p);
+				} catch (Throwable t) {
+					Bukkit.getLogger().log(Level.SEVERE, "[LotteryItem] 給獎失敗（已扣除抽獎物）", t);
+				}
+				if (o instanceof Gift && ((Gift) o).getBroadcast()) {
+					try {
+						broadCastGift((Gift) o);
+					} catch (Throwable t) {
+						Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 廣播失敗", t);
+					}
+				}
+			}
+		}
+		// 播放聲音（獎品音效優先於全域音效）
+		try {
+			String sound = li.hasSoundSet() ? li.getSoundSet() : null;
+			for (OptionObject o : prizes) {
+				if (o instanceof Gift && ((Gift) o).hasSoundSet()) {
+					sound = ((Gift) o).getSound();
+					break;
+				}
+			}
+			if (sound != null)
+				playSound(sound);
+		} catch (Throwable t) {
+			Bukkit.getLogger().log(Level.WARNING, "[LotteryItem] 播放音效失敗", t);
+		}
+		return true;
+	}
+
+	private static class Deduction {
+		ItemStack stack; // 實際扣除的抽獎物（數量 1）
+		boolean testerBypass; // tester 權限不實際扣除，退回時不補發
+	}
+
+	/**
+	 * 從玩家背包（儲存格 + 副手）找 PDC id 相符的抽獎物並扣除 1 個。
+	 * 找不到或扣除未成功回傳 null。tester 仍須持有相符抽獎物，但不扣除。
+	 */
+	private Deduction deductLotteryItem() {
+		ItemStack[] storage = p.getInventory().getStorageContents();
+		for (int i = 0; i < storage.length; i++) {
+			ItemStack stack = storage[i];
+			if (Utils.isNullableItem(stack) || stack.getAmount() < 1)
+				continue;
+			if (!li.getItemId().equals(Utils.getLiKey(stack)))
+				continue;
+			Deduction d = new Deduction();
+			d.stack = stack.clone();
+			d.stack.setAmount(1);
+			if (p.hasPermission("lotteryitem.tester")) {
+				d.testerBypass = true;
+				return d;
+			}
+			int before = stack.getAmount();
+			if (before == 1)
+				p.getInventory().setItem(i, null);
+			else
+				stack.setAmount(before - 1);
+			// 核對扣除結果
+			ItemStack after = p.getInventory().getItem(i);
+			int afterAmount = Utils.isNullableItem(after) ? 0 : after.getAmount();
+			if (afterAmount != before - 1)
+				return null;
+			return d;
+		}
+		ItemStack offhand = p.getInventory().getItemInOffHand();
+		if (!Utils.isNullableItem(offhand) && offhand.getAmount() >= 1
+				&& li.getItemId().equals(Utils.getLiKey(offhand))) {
+			Deduction d = new Deduction();
+			d.stack = offhand.clone();
+			d.stack.setAmount(1);
+			if (p.hasPermission("lotteryitem.tester")) {
+				d.testerBypass = true;
+				return d;
+			}
+			int before = offhand.getAmount();
+			if (before == 1)
+				p.getInventory().setItemInOffHand(null);
+			else
+				offhand.setAmount(before - 1);
+			ItemStack after = p.getInventory().getItemInOffHand();
+			int afterAmount = Utils.isNullableItem(after) ? 0 : after.getAmount();
+			if (afterAmount != before - 1)
+				return null;
+			return d;
+		}
+		return null;
+	}
+
+	private void refundLotteryItem(Deduction d) {
+		if (d == null || d.testerBypass || d.stack == null)
+			return;
+		java.util.Map<Integer, ItemStack> map = p.getInventory().addItem(d.stack.clone());
+		for (ItemStack is : map.values())
+			p.getWorld().dropItemNaturally(p.getLocation(), is);
+	}
+
+	/** 給獎前驗證所有獎品、鑰匙、冷卻與音效設定，任一不合法回傳 false。 */
+	protected boolean validatePrizes(List<OptionObject> prizes) {
+		if (li.hasCoolDown() && li.getCoolDown() > Utils.MAX_COOLDOWN_SECONDS)
+			return false;
+		if (li.hasKey() && !li.getKey().isValidOption())
+			return false;
+		if (li.hasSoundSet() && !Utils.isValidSoundSet(li.getSoundSet()))
+			return false;
+		for (OptionObject o : prizes) {
+			if (o == null || o.getRecive() == null)
+				return false;
+			if (o instanceof Gift) {
+				Gift g = (Gift) o;
+				if (!g.isResolvedAmountValid())
+					return false;
+				if (g.hasSoundSet() && !Utils.isValidSoundSet(g.getSound()))
+					return false;
+				Object receive = g.getRecive();
+				if (receive instanceof ItemStack && LIApi.isLotteryItem((ItemStack) receive)) {
+					String key = Utils.getLiKey((ItemStack) receive);
+					if (!(Saves.getConfig().get(key) instanceof LotteryItem))
+						return false;
+				}
+			} else if (!o.isValidOption()) {
+				return false;
+			}
+		}
 		return true;
 	}
 
 	protected boolean checkFirst() {
-		// 超過使用期限
+		// 超過使用期限（日期無法解析時 fail-closed，不放行）
 		if (li.hasPeriodOfUse()) {
 			try {
 				Date current = new Date();
 				SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+				sdf.setLenient(false);
 				Date liDeadline = sdf.parse(li.getPeriodOfUse());
-
 				if (!current.before(liDeadline)) {
 					Utils.sendPluginMessage(p, Config.LOTTERYITEM_AFTER_DEADLINE);
 					return true;
 				}
 			} catch (Throwable t) {
-				Bukkit.getLogger().log(Level.WARNING, "無法轉換日期", t);
+				Bukkit.getLogger().log(Level.WARNING, "無法轉換日期，拒絕使用抽獎物: " + li.getItemId(), t);
+				Utils.sendPluginMessage(p, Config.LOTTERYITEM_AFTER_DEADLINE);
+				return true;
 			}
 		}
 		// 檢查冷卻時間
@@ -83,25 +296,15 @@ public class LotteryExecuter {
 	}
 
 	protected boolean coolDownYet() {
-		// Check if not cooldown yet
-		LICds liCds = Main.liCds.get(p);
-		if (liCds == null) {
-			Main.liCds.put(p, new LICds());
-			return true;
-		}
-		if (liCds.hasLotteryItem(li.getItemId())) {
-			return false;
-		}
-		return true;
+		LICds liCds = Main.liCds.get(p.getUniqueId());
+		return liCds == null || !liCds.hasLotteryItem(li.getItemId());
 	}
 
 	protected void showCdDisplay() {
-		// Check if not cooldown yet
-		LICds liCds = Main.liCds.get(p);
-		if (liCds.hasLotteryItem(li.getItemId())) {
+		LICds liCds = Main.liCds.get(p.getUniqueId());
+		if (liCds != null && liCds.hasLotteryItem(li.getItemId())) {
 			Utils.sendPluginMessage(p,
 					Config.LOTTERYITEM_NOT_COOLDOWN_YET.replace("{seconds}", liCds.getCountDown(li.getItemId()) + ""));
-			return;
 		}
 	}
 
@@ -141,17 +344,19 @@ public class LotteryExecuter {
 		// 是否為單一抽取
 		if (li.isSingleExtract()) {
 			List<Gift> newGifts = new ArrayList<>(li.getGifts());
+			if (newGifts.isEmpty())
+				return;
 			// 機率由小至大排序
 			Utils.sortGifts(newGifts, 2);
 			for (int i = 0; i <= newGifts.size(); i++) {
 				if (results.size() > 0)
 					break;
 				if (i == newGifts.size()) {
-					// 檢查是否有安慰獎
+					// 檢查是否有安慰獎；否則給最後一個獎品（須 draw 正規化數量）
 					if (li.hasConsoPrize())
 						results.add(li.getConsoPrize().clone());
 					else
-						results.add(newGifts.get(i - 1));
+						results.add(newGifts.get(i - 1).draw());
 					break;
 				}
 				newGifts.get(i).draw(results);
@@ -161,87 +366,29 @@ public class LotteryExecuter {
 		// 正常抽
 		for (Gift g : li.getGifts())
 			g.draw(results);
-		// 安慰獎
+		// 安慰獎（clone，避免給獎變動設定物件）
 		if (results.size() == 0 && li.hasConsoPrize())
-			results.add(li.getConsoPrize());
+			results.add(li.getConsoPrize().clone());
 
 	}
 
+	/** 僅顯示抽獎結果，不給獎（給獎統一在 redeem 扣除成功後進行）。 */
 	public void showGetDisplay() {
-//		List<OptionObject> resultGifts = new ArrayList<>();
-//		List<OptionObject> randomModeGifts = new ArrayList<>();
-//		// 開始抽獎
-//		for (Gift g : li.getGifts()) {
-//			if (g.getChance() == 100)
-//				g.draw(randomModeGifts);
-//			g.draw(resultGifts);
-//		}
-//		// 沒有抽中任何獎品
-//		if (resultGifts.size() == 0) {
-//			// 檢查是否有安慰獎
-//			if (li.hasConsoPrize()) {
-//				resultGifts.add(li.getConsoPrize().clone());
-//			}
-//		}
-		// 顯示沒抽到任何物品
 		if (results.size() == 0) {
 			Utils.sendPluginMessage(p, Config.LOTTERYITEM_GET_SHIT);
 			return;
 		}
-//		// 隨機選取模式
-//		if (li.isRandomExtract()) {
-//			for (OptionObject oo : resultGifts) {
-//				if (oo instanceof Gift && ((Gift) oo).getChance() == 100)
-//					randomModeGifts.add(oo);
-//			}
-//			resultGifts.removeAll(randomModeGifts);
-//			Gift g = (Gift) randomModeGifts.get((int) (Math.random() * randomModeGifts.size()));
-//			showGiftDisplay(g);
-//			g.executeGive(p);
-//			if (g.getBroadcast())
-//				broadCastGift(g);
-//		}
-//		// 顯示所有獎品名字及發送獎勵
-		for (OptionObject o : results) {
+		for (OptionObject o : results)
 			showGiftDisplay(o);
-			o.executeGive(p);
-			if (o instanceof Gift) {
-				Gift gg = (Gift) o;
-				if (gg.getBroadcast())
-					broadCastGift(gg);
-//				if (gg.hasSoundSet())
-//					playSound(gg.getSound());
-//				else if (li.hasSoundSet())
-//					playSound(li.getSoundSet());
-			}
-		}
-
-		// 播放聲音(獎品音效優先於全域音效)
-		for (int i = 0; i <= results.size(); i++) {
-			if (i == results.size()) {
-				if (li.hasSoundSet())
-					playSound(li.getSoundSet());
-				break;
-			}
-			if (results.get(i) instanceof Gift && ((Gift) results.get(i)).hasSoundSet()) {
-				Gift gg = (Gift) results.get(i);
-				playSound(gg.getSound());
-
-				break;
-			}
-		}
-//		if (li.hasSoundSet())
-//			playSound();
 	}
 
 	public void playSound(String soundStr) {
+		if (!Utils.isValidSoundSet(soundStr))
+			return;
 		String soundSet[] = soundStr.split(",");
-		String soundName = soundSet[0].toUpperCase();
-
-		Sound sound = Sound.valueOf(soundName);
-		float volume = Float.parseFloat(soundSet[1]);
-		float pitch = Float.parseFloat(soundSet[2]);
-
+		Sound sound = Sound.valueOf(soundSet[0].trim().toUpperCase());
+		float volume = Float.parseFloat(soundSet[1].trim());
+		float pitch = Float.parseFloat(soundSet[2].trim());
 		p.playSound(p.getLocation(), sound, volume, pitch);
 	}
 

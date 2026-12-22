@@ -22,6 +22,7 @@ import me.old.li.commands.baseCommands.LotteryItemManager;
 import me.old.li.commands.baseCommands.LotteryItemRefresh;
 import me.old.li.commands.baseCommands.LotteryItemReload;
 import me.old.li.commands.baseCommands.LotteryItemRemove;
+import me.old.li.commands.baseCommands.LotteryItemSet;
 import net.md_5.bungee.api.ChatColor;
 
 public class Command implements CommandExecutor, TabCompleter {
@@ -42,9 +43,10 @@ public class Command implements CommandExecutor, TabCompleter {
 		commands.put("manager", new LotteryItemManager(instance));
 		commands.put("refresh", new LotteryItemRefresh());
 		commands.put("reload", new LotteryItemReload());
+		commands.put("set", new LotteryItemSet(instance));
 		try {
 			str = new String(
-					Base64.getDecoder().decode("wqc4ICAgICBbRGV2ZWxvcGVkIGJ5IGNsYXNzNzA2MzUsIHhnZCB8IHZlcnNpb24gJXNd"),
+					Base64.getDecoder().decode("wqc4ICAgICBbRGV2ZWxvcGVkIGJ5IHRzdWtpZXJ1IHwgdmVyc2lvbiAlc10="),
 					"UTF-8");
 			title = new String(Base64.getDecoder().decode("wqc3PT09WyDCpzZMb3R0ZXJ5SXRlbcKnNyBdPT09"), "UTF-8");
 		} catch (UnsupportedEncodingException e) {

@@ -2,7 +2,7 @@ name: LotteryItem
 main: me.old.li.Main
 version: 1.8
 author: tsukieru
-softdepend: [Vault,floodgate]
+softdepend: [Vault]
 api-version: 1.13
 commands:
   lotteryitem:
@@ -23,6 +23,7 @@ permissions:
       lotteryitem.commands.get: true
       lotteryitem.commands.remove: true
       lotteryitem.commands.manager: true
+      lotteryitem.commands.set: true
   lotteryitem.commands.base:
     description: Show base commands.
     default: op
@@ -43,6 +44,9 @@ permissions:
     default: op
   lotteryitem.commands.manager:
     description: Open manager of lottery items.
+    default: op
+  lotteryitem.commands.set:
+    description: Set lottery item via commands (Bedrock friendly).
     default: op
   lotteryitem.commands.refresh:
     description: Refresh all lottery item on player's inventory.

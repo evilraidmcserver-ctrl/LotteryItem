@@ -123,9 +123,13 @@ public class ManagerPage extends Page {
 				new Button(i) {
 
 					@Override
-					protected void execute(Player p, InventoryClickEvent e) {
-						e.setCancelled(true);
-						new InputHandler(p, page, InputType.TEXT) {
+				protected void execute(Player p, InventoryClickEvent e) {
+					e.setCancelled(true);
+					if (!p.hasPermission("lotteryitem.commands.create")) {
+						Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+						return;
+					}
+					new InputHandler(p, page, InputType.TEXT) {
 
 							@Override
 							boolean setValue(String id) {
@@ -158,16 +162,31 @@ public class ManagerPage extends Page {
 				@Override
 				protected void execute(Player p, InventoryClickEvent e) {
 					e.setCancelled(true);
+					// manager 內各動作分別驗證 get/edit/remove 權限
 					if (e.isRightClick() && e.isShiftClick()) {
+						if (!p.hasPermission("lotteryitem.commands.remove")) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+							return;
+						}
 						DeleteLotteryItemConfirm dcp = new DeleteLotteryItemConfirm(Config.GUI_DELETE_GIFT_TITLE, 3,
 								li);
+						dcp.setRequiredPermission("lotteryitem.commands.remove");
 						page.openNextPage(dcp, p);
 					} else if (e.isLeftClick()) {
+						if (!p.hasPermission("lotteryitem.commands.get")) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+							return;
+						}
 						if (!li.isFinished())
 							return;
 						p.getInventory().addItem(new LotteryItemBuilder(li).buildLotteryItem());
 					} else if (e.isRightClick()) {
+						if (!p.hasPermission("lotteryitem.commands.edit")) {
+							Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+							return;
+						}
 						EditLIPage editPage = new EditLIPage(Config.GUI_EDIT_TITLE, 6, li);
+						editPage.setRequiredPermission("lotteryitem.commands.edit");
 						page.openNextPage(editPage, p);
 					}
 				}

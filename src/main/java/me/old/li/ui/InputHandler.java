@@ -47,10 +47,24 @@ public abstract class InputHandler {
 
 			e.setCancelled(true);
 			String message = e.getMessage();
+			// 聊天事件是非同步的；所有背包/GUI/設定操作改到主執行緒，避免競態
+			Bukkit.getScheduler().runTask(Main.getInstance(), () -> process(player, message));
+		}
+
+		private void process(Player player, String message) {
+			// session 已失效（逾時/關閉/被新頁面取代）就忽略舊輸入
+			if (!page.inputing || Main.getInstance().getInvManager().getPlayerSession(player) != page)
+				return;
+			if (page.requiredPermission != null && !player.hasPermission(page.requiredPermission)) {
+				Utils.sendPluginMessage(player, Config.MESSAGE_NO_PERMISSION);
+				page.it.shutDownWithoutOpenPage();
+				Main.getInstance().getInvManager().setPlayerSession(player, null);
+				return;
+			}
 
 			if (message.equalsIgnoreCase("cancel")) {
 				Utils.sendPluginMessage(player, Config.MESSAGE_INPUT_CANCEL);
-				Bukkit.getScheduler().runTask(Main.getInstance(), () -> page.it.shutDown());
+				page.it.shutDown();
 				return;
 			}
 
@@ -59,11 +73,25 @@ public abstract class InputHandler {
 				return;
 			}
 
-			if (!setValue(message))
+			boolean accepted;
+			try {
+				accepted = setValue(message);
+			} catch (RuntimeException ex) {
+				// 超大數字等解析例外：視為輸入錯誤，不讓例外中斷流程
+				Utils.sendPluginMessage(player, Config.MESSAGE_INPUT_WRONG);
+				return;
+			}
+			if (!accepted)
 				return;
 
 			if (page instanceof ManagerPage) {
-				Bukkit.getScheduler().runTask(Main.getInstance(), () -> page.it.shutDownWithoutOpenPage());
+				// manager 新增抽獎物：送出時重驗 create 權限
+				if (!player.hasPermission("lotteryitem.commands.create")) {
+					Utils.sendPluginMessage(player, Config.MESSAGE_NO_PERMISSION);
+					page.it.shutDown();
+					return;
+				}
+				page.it.shutDownWithoutOpenPage();
 
 				ServerLotteryItems sli = Main.getInstance().getServerLotteryItems();
 				List<LotteryItem> liList = sli.getLotteryItems();
@@ -72,12 +100,12 @@ public abstract class InputHandler {
 				LotteryItem li = sli.getLotteryItem(message);
 
 				EditLIPage editPage = new EditLIPage(Config.GUI_CREATE_TITLE, 6, li);
-//				editPage.setLotteryItem(sli.getLotteryItem(message));
-				Bukkit.getScheduler().runTask(Main.getInstance(), () -> page.openNextPage(editPage, player));
+				editPage.setRequiredPermission("lotteryitem.commands.create");
+				page.openNextPage(editPage, player);
 				return;
 			}
 
-			Bukkit.getScheduler().runTask(Main.getInstance(), () -> page.it.shutDown());
+			page.it.shutDown();
 		}
 	}
 

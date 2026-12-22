@@ -19,6 +19,10 @@ public class DeleteLotteryItemConfirm extends DeleteConfirmPage {
 
 	@Override
 	public void onClose(InventoryCloseEvent e) {
+		if (confirm && !p.hasPermission("lotteryitem.commands.remove")) {
+			Utils.sendPluginMessage(p, Config.MESSAGE_NO_PERMISSION);
+			confirm = false;
+		}
 		if (confirm) {
 			Utils.sendPluginMessage(p, Config.MESSAGE_LOTTERYITEM_REMOVED.replace("{id}", li.getItemId()));
 			if (Saves.getConfig().contains(li.getItemId())) {
